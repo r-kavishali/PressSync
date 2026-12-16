@@ -15,6 +15,7 @@ import ProductionChart from "./components/dashboard/ProductionChart";
 import RecentJobs from "./components/dashboard/RecentJobs";
 import Notifications from "./components/dashboard/Notifications";
 import QuickActions from "./components/dashboard/QuickActions";
+import ProductionPage from "./pages/ProductionPage";
 
 type Theme = "light" | "dark";
 
@@ -187,9 +188,9 @@ function App() {
             element={<ModulePage title="Orders" />}
           />
 
-          <Route
-            path="/production"
-            element={<ModulePage title="Production" />}
+          <Route 
+           path="/production" 
+           element={<ProductionPage />} 
           />
 
           <Route

@@ -16,6 +16,7 @@ import RecentJobs from "./components/dashboard/RecentJobs";
 import Notifications from "./components/dashboard/Notifications";
 import QuickActions from "./components/dashboard/QuickActions";
 import ProductionPage from "./pages/ProductionPage";
+import CustomerPage from "./pages/CustomerPage";
 
 type Theme = "light" | "dark";
 
@@ -173,10 +174,7 @@ function App() {
         <Routes>
           <Route path="/" element={<DashboardPage />} />
 
-          <Route
-            path="/customers"
-            element={<ModulePage title="Customers" />}
-          />
+          <Route path="/customers" element={<CustomerPage />}/>
 
           <Route
             path="/quotations"

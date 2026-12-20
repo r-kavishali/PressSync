@@ -17,6 +17,7 @@ import Notifications from "./components/dashboard/Notifications";
 import QuickActions from "./components/dashboard/QuickActions";
 import ProductionPage from "./pages/ProductionPage";
 import CustomerPage from "./pages/CustomerPage";
+import QuotationPage from "./pages/QuotationPage";
 
 type Theme = "light" | "dark";
 
@@ -177,8 +178,8 @@ function App() {
           <Route path="/customers" element={<CustomerPage />}/>
 
           <Route
-            path="/quotations"
-            element={<ModulePage title="Quotations" />}
+             path="/quotations"
+             element={<QuotationPage />}
           />
 
           <Route

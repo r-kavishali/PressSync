@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+
 import {
   Routes,
   Route,
@@ -15,16 +16,20 @@ import ProductionChart from "./components/dashboard/ProductionChart";
 import RecentJobs from "./components/dashboard/RecentJobs";
 import Notifications from "./components/dashboard/Notifications";
 import QuickActions from "./components/dashboard/QuickActions";
+
 import ProductionPage from "./pages/ProductionPage";
 import CustomerPage from "./pages/CustomerPage";
 import QuotationPage from "./pages/QuotationPage";
+import OrderPage from "./pages/OrderPage";
 
 type Theme = "light" | "dark";
 
 function DashboardPage() {
   return (
     <main className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-7">
+
       {/* Welcome Section */}
+
       <section>
         <h1 className="text-xl font-bold sm:text-2xl">
           Good Afternoon 👋
@@ -36,21 +41,23 @@ function DashboardPage() {
       </section>
 
       {/* Dashboard Statistics */}
+
       <SummaryCards />
 
       {/* Dashboard Content */}
+
       <section className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-5 xl:gap-6">
-        {/* Main Column */}
+
         <div className="min-w-0 space-y-6 xl:col-span-3">
           <ProductionChart />
           <RecentJobs />
         </div>
 
-        {/* Side Column */}
         <div className="min-w-0 space-y-6 xl:col-span-2">
           <Notifications />
           <QuickActions />
         </div>
+
       </section>
     </main>
   );
@@ -59,7 +66,9 @@ function DashboardPage() {
 function ModulePage({ title }: { title: string }) {
   return (
     <main className="min-w-0 p-4 sm:p-6 lg:p-7">
+
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+
         <h1 className="text-xl font-bold text-slate-900 sm:text-2xl dark:text-white">
           {title}
         </h1>
@@ -67,6 +76,7 @@ function ModulePage({ title }: { title: string }) {
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           The {title.toLowerCase()} module is being prepared.
         </p>
+
       </div>
     </main>
   );
@@ -75,19 +85,21 @@ function ModulePage({ title }: { title: string }) {
 function App() {
   const location = useLocation();
 
-  // Desktop starts with the sidebar open.
-  // Mobile and tablet start with it closed.
   const [isSidebarOpen, setIsSidebarOpen] = useState(
     () => window.innerWidth >= 1024
   );
 
-  // Load saved theme.
   const [theme, setTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem("presssync-theme");
-    return savedTheme === "dark" ? "dark" : "light";
+    const savedTheme =
+      localStorage.getItem("presssync-theme");
+
+    return savedTheme === "dark"
+      ? "dark"
+      : "light";
   });
 
-  // Apply and save theme.
+  // Apply and save the selected theme.
+
   useEffect(() => {
     document.documentElement.classList.toggle(
       "dark",
@@ -97,27 +109,36 @@ function App() {
     localStorage.setItem("presssync-theme", theme);
   }, [theme]);
 
-  // Update sidebar state when screen size changes.
+  // Update sidebar when screen size changes.
+
   useEffect(() => {
     const handleResize = () => {
       setIsSidebarOpen(window.innerWidth >= 1024);
     };
 
-    window.addEventListener("resize", handleResize);
+    window.addEventListener(
+      "resize",
+      handleResize
+    );
 
     return () => {
-      window.removeEventListener("resize", handleResize);
+      window.removeEventListener(
+        "resize",
+        handleResize
+      );
     };
   }, []);
 
-  // Close sidebar after navigation on mobile and tablet.
+  // Close sidebar after mobile navigation.
+
   useEffect(() => {
     if (window.innerWidth < 1024) {
       setIsSidebarOpen(false);
     }
   }, [location.pathname]);
 
-  // Update browser tab title.
+  // Update browser title.
+
   useEffect(() => {
     const pageName =
       location.pathname === "/"
@@ -129,15 +150,19 @@ function App() {
             ?.replace(/-/g, " ");
 
     const formattedName = pageName
-      ? pageName.charAt(0).toUpperCase() + pageName.slice(1)
+      ? pageName.charAt(0).toUpperCase() +
+        pageName.slice(1)
       : "Dashboard";
 
-    document.title = `${formattedName} | PressSync`;
+    document.title =
+      `${formattedName} | PressSync`;
   }, [location.pathname]);
 
   const toggleTheme = () => {
     setTheme((current) =>
-      current === "light" ? "dark" : "light"
+      current === "light"
+        ? "dark"
+        : "light"
     );
   };
 
@@ -153,18 +178,24 @@ function App() {
     <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100">
 
       {/* Sidebar */}
+
       <Sidebar
         isOpen={isSidebarOpen}
         onClose={closeSidebar}
       />
 
       {/* Main Application */}
+
       <div
         className={`min-h-screen min-w-0 transition-[margin] duration-300 ease-in-out ${
-          isSidebarOpen ? "lg:ml-[260px]" : "lg:ml-0"
+          isSidebarOpen
+            ? "lg:ml-[260px]"
+            : "lg:ml-0"
         }`}
       >
+
         {/* Top Navigation */}
+
         <Topbar
           theme={theme}
           toggleTheme={toggleTheme}
@@ -172,24 +203,32 @@ function App() {
         />
 
         {/* Application Routes */}
-        <Routes>
-          <Route path="/" element={<DashboardPage />} />
 
-          <Route path="/customers" element={<CustomerPage />}/>
+        <Routes>
 
           <Route
-             path="/quotations"
-             element={<QuotationPage />}
+            path="/"
+            element={<DashboardPage />}
+          />
+
+          <Route
+            path="/customers"
+            element={<CustomerPage />}
+          />
+
+          <Route
+            path="/quotations"
+            element={<QuotationPage />}
           />
 
           <Route
             path="/orders"
-            element={<ModulePage title="Orders" />}
+            element={<OrderPage />}
           />
 
-          <Route 
-           path="/production" 
-           element={<ProductionPage />} 
+          <Route
+            path="/production"
+            element={<ProductionPage />}
           />
 
           <Route
@@ -199,12 +238,16 @@ function App() {
 
           <Route
             path="/invoices-payments"
-            element={<ModulePage title="Invoices & Payments" />}
+            element={
+              <ModulePage title="Invoices & Payments" />
+            }
           />
 
           <Route
             path="/users-roles"
-            element={<ModulePage title="Users & Roles" />}
+            element={
+              <ModulePage title="Users & Roles" />
+            }
           />
 
           <Route
@@ -216,6 +259,7 @@ function App() {
             path="*"
             element={<Navigate to="/" replace />}
           />
+
         </Routes>
       </div>
     </div>

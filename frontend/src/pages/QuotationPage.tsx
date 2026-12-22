@@ -1,14 +1,29 @@
 
-import { useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 
-type Status = "Draft" | "Sent" | "Accepted" | "Rejected";
+import {
+  createOrder,
+  readQuotations,
+  saveQuotations,
+  money,
+  orderTotal,
+  validateOrder,
+  type OrderItem,
+} from "../services/orderService";
 
-type LineItem = {
+type Status =
+  | "Draft"
+  | "Sent"
+  | "Accepted"
+  | "Rejected";
+
+type LineItem = OrderItem & {
   id: number;
-  description: string;
-  specifications: string;
-  quantity: number;
-  unitPrice: number;
 };
 
 type QuotationForm = {
@@ -39,22 +54,34 @@ const statuses: Status[] = [
   "Rejected",
 ];
 
-const money = (value: number) =>
-  "LKR " +
-  value.toLocaleString("en-LK", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+const statusColors: Record<Status, string> = {
+  Draft:
+    "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
 
-const lineTotal = (item: LineItem) =>
-  (Math.round(item.unitPrice * 100) * item.quantity) / 100;
+  Sent:
+    "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
 
-const quotationTotal = (items: LineItem[]) =>
-  items.reduce(
-    (sum, item) =>
-      sum + Math.round(item.unitPrice * 100) * item.quantity,
-    0
-  ) / 100;
+  Accepted:
+    "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+
+  Rejected:
+    "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+};
+
+const panelClass =
+  "rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900";
+
+const inputClass =
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-blue-900";
+
+const primaryButton =
+  "rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700";
+
+const secondaryButton =
+  "rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium dark:border-gray-600";
+
+const labelClass =
+  "mb-1.5 block text-sm font-medium";
 
 const dateString = (date: Date) =>
   [
@@ -72,11 +99,14 @@ const validityDate = () => {
 };
 
 const formatDate = (date: string) =>
-  new Date(date + "T00:00:00").toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  new Date(date + "T00:00:00").toLocaleDateString(
+    "en-GB",
+    {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }
+  );
 
 const emptyItem = (id: number): LineItem => ({
   id,
@@ -165,35 +195,11 @@ const initialQuotations: Quotation[] = [
   },
 ];
 
-const statusColors: Record<Status, string> = {
-  Draft:
-    "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  Sent:
-    "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  Accepted:
-    "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  Rejected:
-    "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-};
-
-const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-blue-900";
-
-const labelClass =
-  "mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300";
-
-const primaryButton =
-  "rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50";
-
-const secondaryButton =
-  "rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800";
-
-const panelClass =
-  "rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900";
-
 export default function QuotationPage() {
   const [quotations, setQuotations] =
-    useState<Quotation[]>(initialQuotations);
+    useState<Quotation[]>(() =>
+      readQuotations(initialQuotations)
+    );
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -214,19 +220,27 @@ export default function QuotationPage() {
     (quotation) => quotation.id === selectedId
   );
 
+  useEffect(() => {
+    saveQuotations(quotations);
+  }, [quotations]);
+
   const filteredQuotations = useMemo(() => {
     return quotations.filter((quotation) => {
       const matchesSearch = [
         quotation.id,
         quotation.customer,
         quotation.status,
-        ...quotation.items.map((item) => item.description),
-      ].some((value) =>
-        value.toLowerCase().includes(search.trim().toLowerCase())
-      );
+        ...quotation.items.map(
+          (item) => item.description
+        ),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase());
 
       const matchesFilter =
-        filter === "All" || quotation.status === filter;
+        filter === "All" ||
+        quotation.status === filter;
 
       return matchesSearch && matchesFilter;
     });
@@ -239,42 +253,53 @@ export default function QuotationPage() {
     },
     {
       label: "Draft Quotations",
-      value: quotations.filter((q) => q.status === "Draft").length,
+      value: quotations.filter(
+        (quotation) => quotation.status === "Draft"
+      ).length,
     },
     {
       label: "Awaiting Response",
-      value: quotations.filter((q) => q.status === "Sent").length,
+      value: quotations.filter(
+        (quotation) => quotation.status === "Sent"
+      ).length,
     },
     {
       label: "Accepted Value",
       value: money(
         quotations
-          .filter((q) => q.status === "Accepted")
-          .reduce((sum, q) => sum + quotationTotal(q.items), 0)
+          .filter(
+            (quotation) =>
+              quotation.status === "Accepted"
+          )
+          .reduce(
+            (sum, quotation) =>
+              sum + orderTotal(quotation.items),
+            0
+          )
       ),
     },
   ];
 
-  const closeModal = () => {
+  function closeModal() {
     setModal(null);
     setSelectedId(null);
     setError("");
-  };
+  }
 
-  const openAddModal = () => {
-    setSelectedId(null);
+  function openAddModal() {
     setForm(emptyForm());
+    setSelectedId(null);
     setError("");
     setModal("add");
-  };
+  }
 
-  const openViewModal = (quotation: Quotation) => {
+  function openViewModal(quotation: Quotation) {
     setSelectedId(quotation.id);
     setError("");
     setModal("view");
-  };
+  }
 
-  const openEditModal = (quotation: Quotation) => {
+  function openEditModal(quotation: Quotation) {
     if (quotation.status !== "Draft") return;
 
     setSelectedId(quotation.id);
@@ -283,157 +308,163 @@ export default function QuotationPage() {
       customer: quotation.customer,
       issued: quotation.issued,
       validUntil: quotation.validUntil,
-      items: quotation.items.map((item) => ({ ...item })),
+      items: quotation.items.map((item) => ({
+        ...item,
+      })),
       notes: quotation.notes,
     });
 
     setError("");
     setModal("edit");
-  };
+  }
 
-  const addItem = () => {
+  function addItem() {
     setForm((previous) => ({
       ...previous,
       items: [
         ...previous.items,
         emptyItem(
-          Math.max(0, ...previous.items.map((item) => item.id)) + 1
+          Math.max(
+            0,
+            ...previous.items.map((item) => item.id)
+          ) + 1
         ),
       ],
     }));
-  };
+  }
 
-  const removeItem = (id: number) => {
+  function removeItem(id: number) {
     setForm((previous) => ({
       ...previous,
       items:
         previous.items.length > 1
-          ? previous.items.filter((item) => item.id !== id)
+          ? previous.items.filter(
+              (item) => item.id !== id
+            )
           : previous.items,
     }));
-  };
+  }
 
-  const updateItem = (
+  function updateItem(
     id: number,
     changes: Partial<LineItem>
-  ) => {
+  ) {
     setForm((previous) => ({
       ...previous,
       items: previous.items.map((item) =>
-        item.id === id ? { ...item, ...changes } : item
+        item.id === id
+          ? { ...item, ...changes }
+          : item
       ),
     }));
-  };
+  }
 
-  const saveQuotation = (
+  function saveQuotation(
     event: FormEvent<HTMLFormElement>
-  ) => {
+  ) {
     event.preventDefault();
 
-    if (!form.customer) {
-      setError("Please select a customer.");
-      return;
-    }
+    try {
+      if (
+        !form.issued ||
+        !form.validUntil ||
+        form.validUntil < form.issued
+      ) {
+        throw new Error(
+          "The validity date cannot be before the issue date."
+        );
+      }
 
-    if (
-      !form.issued ||
-      !form.validUntil ||
-      form.validUntil < form.issued
-    ) {
-      setError("The validity date cannot be before the issue date.");
-      return;
-    }
-
-    const invalidItem = form.items.some(
-      (item) =>
-        !item.description.trim() ||
-        !Number.isSafeInteger(item.quantity) ||
-        item.quantity < 1 ||
-        item.quantity > 10000000 ||
-        !Number.isFinite(item.unitPrice) ||
-        item.unitPrice < 0 ||
-        item.unitPrice > 100000000 ||
-        Math.abs(
-          item.unitPrice * 100 -
-          Math.round(item.unitPrice * 100)
-        ) > 0.00001 ||
-        !Number.isSafeInteger(
-          Math.round(item.unitPrice * 100) * item.quantity
-        )
-    );
-
-    if (invalidItem) {
-      setError(
-        "Please enter a valid description, whole-number quantity and price for every item."
-      );
-      return;
-    }
-
-    if (
-      !Number.isSafeInteger(
-        form.items.reduce(
-          (sum, item) =>
-            sum + Math.round(item.unitPrice * 100) * item.quantity,
-          0
-        )
-      )
-    ) {
-      setError("The quotation total is too large.");
-      return;
-    }
-
-    if (modal === "add") {
-      setQuotations((previous) => {
-        const nextNumber =
-          Math.max(
-            0,
-            ...previous.map((q) => Number(q.id.split("-")[1]))
-          ) + 1;
-
-        const newQuotation: Quotation = {
-          ...form,
-          id: `QT-${String(nextNumber).padStart(4, "0")}`,
-          status: "Draft",
-        };
-
-        return [newQuotation, ...previous];
+      validateOrder({
+        customer: form.customer,
+        items: form.items.map((item) => ({
+          ...item,
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice),
+        })),
+        deadline: "",
+        paid: 0,
+        notes: form.notes,
       });
 
-      setNotice("Quotation created successfully.");
-    }
+      if (modal === "add") {
+        setQuotations((previous) => {
+          const nextNumber =
+            Math.max(
+              0,
+              ...previous.map((quotation) =>
+                Number(quotation.id.split("-")[1])
+              )
+            ) + 1;
 
-    if (modal === "edit" && selected?.status === "Draft") {
-      setQuotations((previous) =>
-        previous.map((quotation) =>
-          quotation.id === selectedId
-            ? { ...quotation, ...form }
-            : quotation
-        )
+          const quotation: Quotation = {
+            ...form,
+            id: `QT-${String(nextNumber).padStart(4, "0")}`,
+            status: "Draft",
+          };
+
+          return [quotation, ...previous];
+        });
+
+        setNotice(
+          "Quotation created successfully."
+        );
+      }
+
+      if (
+        modal === "edit" &&
+        selected?.status === "Draft"
+      ) {
+        setQuotations((previous) =>
+          previous.map((quotation) =>
+            quotation.id === selectedId
+              ? { ...quotation, ...form }
+              : quotation
+          )
+        );
+
+        setNotice(
+          "Quotation updated successfully."
+        );
+      }
+
+      closeModal();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save quotation."
       );
-
-      setNotice("Quotation updated successfully.");
     }
+  }
 
-    closeModal();
-  };
-
-  const updateStatus = (
+  function updateStatus(
     quotation: Quotation,
     status: Status
-  ) => {
+  ) {
     const allowed =
-      (quotation.status === "Draft" && status === "Sent") ||
-      (quotation.status === "Sent" &&
-        ["Draft", "Accepted", "Rejected"].includes(status)) ||
-      (quotation.status === "Rejected" && status === "Draft");
+      (
+        quotation.status === "Draft" &&
+        status === "Sent"
+      ) ||
+      (
+        quotation.status === "Sent" &&
+        ["Draft", "Accepted", "Rejected"].includes(status)
+      ) ||
+      (
+        quotation.status === "Rejected" &&
+        status === "Draft"
+      );
 
     if (!allowed || quotation.orderRef) return;
 
     if (
-      (status === "Sent" || status === "Accepted") &&
+      ["Sent", "Accepted"].includes(status) &&
       quotation.validUntil < today()
     ) {
-      setError("This quotation has expired.");
+      setError(
+        "This quotation has expired. Update its validity."
+      );
       return;
     }
 
@@ -446,10 +477,14 @@ export default function QuotationPage() {
     );
 
     setError("");
-    setNotice(`Quotation ${quotation.id} marked as ${status}.`);
-  };
+    setNotice(
+      `${quotation.id} marked as ${status}.`
+    );
+  }
 
-  const convertToOrder = (quotation: Quotation) => {
+  // Convert accepted quotation into an order.
+
+  function convertToOrder(quotation: Quotation) {
     if (
       quotation.status !== "Accepted" ||
       quotation.orderRef
@@ -457,28 +492,58 @@ export default function QuotationPage() {
       return;
     }
 
-    const orderRef = `ORD-${quotation.id.split("-")[1]}`;
+    try {
+      const order = createOrder(
+        {
+          customer: quotation.customer,
+          deadline: "",
+          paid: 0,
 
-    setQuotations((previous) =>
-      previous.map((item) =>
-        item.id === quotation.id
-          ? { ...item, orderRef }
-          : item
-      )
-    );
+          items: quotation.items.map((item) => ({
+            description: item.description,
+            specifications: item.specifications,
+            quantity: Number(item.quantity),
+            unitPrice: Number(item.unitPrice),
+          })),
 
-    setNotice(
-      `Demo order ${orderRef} recorded. Orders integration is pending.`
-    );
-  };
+          notes: quotation.notes,
+        },
+
+        quotation.id
+      );
+
+      setQuotations((previous) =>
+        previous.map((item) =>
+          item.id === quotation.id
+            ? {
+                ...item,
+                orderRef: order.id,
+              }
+            : item
+        )
+      );
+
+      setError("");
+      setNotice(
+        `Order ${order.id} created successfully.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to convert quotation."
+      );
+    }
+  }
 
   return (
     <main className="min-w-0 space-y-6 p-4 sm:p-6">
 
       {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-2xl font-bold">
             Quotations
           </h1>
 
@@ -493,19 +558,18 @@ export default function QuotationPage() {
         >
           + New Quotation
         </button>
-      </div>
+      </header>
 
-      {/* Notification */}
       {notice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200"
+          className="flex justify-between gap-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200"
         >
-          <span>{notice}</span>
+          {notice}
 
           <button
             onClick={() => setNotice("")}
-            aria-label="Dismiss notification"
+            aria-label="Dismiss"
           >
             ×
           </button>
@@ -513,7 +577,8 @@ export default function QuotationPage() {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+
+      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {summary.map((item) => (
           <div
             key={item.label}
@@ -523,32 +588,29 @@ export default function QuotationPage() {
               {item.label}
             </p>
 
-            <p className="mt-3 break-words text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">
+            <p className="mt-3 break-words text-xl font-bold sm:text-2xl">
               {item.value}
             </p>
           </div>
         ))}
-      </div>
+      </section>
 
       {/* Quotation Directory */}
-      <div className={panelClass}>
 
-        {/* Search and Filter */}
-        <div className="flex flex-col gap-3 border-b border-gray-200 p-4 dark:border-gray-700 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="font-semibold text-gray-900 dark:text-white">
-              Quotation Directory
-            </h2>
+      <section className={panelClass}>
+        <div className="flex flex-col justify-between gap-3 border-b border-gray-200 p-4 dark:border-gray-700 lg:flex-row lg:items-center">
 
-            <p className="mt-1 text-xs text-gray-500">
-              Search and manage customer quotations.
-            </p>
-          </div>
+          <h2 className="font-semibold">
+            Quotation Directory
+          </h2>
 
           <div className="flex flex-col gap-2 sm:flex-row">
+
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
               placeholder="Search quotations..."
               aria-label="Search quotations"
               className={`${inputClass} sm:w-64`}
@@ -556,11 +618,15 @@ export default function QuotationPage() {
 
             <select
               value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              aria-label="Filter quotation status"
+              onChange={(event) =>
+                setFilter(event.target.value)
+              }
+              aria-label="Filter quotations"
               className={`${inputClass} sm:w-40`}
             >
-              <option value="All">All Statuses</option>
+              <option value="All">
+                All Statuses
+              </option>
 
               {statuses.map((status) => (
                 <option key={status} value={status}>
@@ -571,25 +637,35 @@ export default function QuotationPage() {
           </div>
         </div>
 
-        {/* Quotation Table */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[800px] text-left text-sm">
+
             <thead className="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400">
               <tr>
-                <th className="px-5 py-4">Quotation ID</th>
-                <th className="px-5 py-4">Customer</th>
-                <th className="px-5 py-4">Valid Until</th>
-                <th className="px-5 py-4">Total</th>
-                <th className="px-5 py-4">Status</th>
-                <th className="px-5 py-4 text-right">Actions</th>
+                {[
+                  "Quotation ID",
+                  "Customer",
+                  "Valid Until",
+                  "Total",
+                  "Status",
+                  "Actions",
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    className="px-5 py-4"
+                  >
+                    {heading}
+                  </th>
+                ))}
               </tr>
             </thead>
 
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+
               {filteredQuotations.map((quotation) => (
                 <tr
                   key={quotation.id}
-                  className="transition hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                  className="hover:bg-gray-50 dark:hover:bg-gray-800/60"
                 >
                   <td className="px-5 py-4">
                     <p className="font-semibold">
@@ -619,7 +695,9 @@ export default function QuotationPage() {
                   </td>
 
                   <td className="whitespace-nowrap px-5 py-4 font-semibold">
-                    {money(quotationTotal(quotation.items))}
+                    {money(
+                      orderTotal(quotation.items)
+                    )}
                   </td>
 
                   <td className="px-5 py-4">
@@ -631,15 +709,17 @@ export default function QuotationPage() {
 
                     {quotation.orderRef && (
                       <p className="mt-2 text-xs text-gray-500">
-                        {quotation.orderRef} (Demo)
+                        {quotation.orderRef}
                       </p>
                     )}
                   </td>
 
                   <td className="px-5 py-4">
-                    <div className="flex justify-end gap-3">
+                    <div className="flex gap-3">
                       <button
-                        onClick={() => openViewModal(quotation)}
+                        onClick={() =>
+                          openViewModal(quotation)
+                        }
                         className="font-medium text-blue-600 dark:text-blue-400"
                       >
                         View
@@ -660,7 +740,7 @@ export default function QuotationPage() {
                 </tr>
               ))}
 
-              {filteredQuotations.length === 0 && (
+              {!filteredQuotations.length && (
                 <tr>
                   <td
                     colSpan={6}
@@ -670,17 +750,19 @@ export default function QuotationPage() {
                   </td>
                 </tr>
               )}
+
             </tbody>
           </table>
         </div>
 
-        <div className="border-t border-gray-200 px-5 py-3 text-xs text-gray-500 dark:border-gray-700">
+        <footer className="border-t border-gray-200 px-5 py-3 text-xs text-gray-500 dark:border-gray-700">
           Showing {filteredQuotations.length} of{" "}
           {quotations.length} quotations
-        </div>
-      </div>
+        </footer>
+      </section>
 
-      {/* Modal */}
+      {/* Quotation Modal */}
+
       {modal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -688,46 +770,49 @@ export default function QuotationPage() {
             if (event.key === "Escape") closeModal();
           }}
         >
-          <div
+          <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="quotation-title"
             className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900 sm:p-6"
           >
+
             <div className="mb-5 flex items-center justify-between">
               <h2
                 id="quotation-title"
                 className="text-lg font-bold"
               >
                 {modal === "add"
-                  ? "Create New Quotation"
+                  ? "Create Quotation"
                   : modal === "edit"
-                  ? "Edit Quotation"
-                  : `Quotation ${selectedId}`}
+                    ? "Edit Quotation"
+                    : selectedId}
               </h2>
 
               <button
                 autoFocus
                 onClick={closeModal}
-                className="text-2xl text-gray-400"
-                aria-label="Close modal"
+                aria-label="Close"
+                className="text-2xl text-gray-500"
               >
                 ×
               </button>
             </div>
 
             {error && (
-              <div
+              <p
                 role="alert"
                 className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
               >
                 {error}
-              </div>
+              </p>
             )}
 
-            {/* Quotation Details */}
+            {/* View Details */}
+
             {modal === "view" && selected ? (
               <div className="space-y-5">
+
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${statusColors[selected.status]}`}
                 >
@@ -735,85 +820,77 @@ export default function QuotationPage() {
                 </span>
 
                 <div className="grid gap-4 text-sm sm:grid-cols-2">
+
                   <div>
                     <p className="text-gray-500">Customer</p>
-                    <p className="mt-1 font-medium">
-                      {selected.customer}
-                    </p>
+                    {selected.customer}
                   </div>
 
                   <div>
                     <p className="text-gray-500">Issue Date</p>
-                    <p className="mt-1">
-                      {formatDate(selected.issued)}
-                    </p>
+                    {formatDate(selected.issued)}
                   </div>
 
                   <div>
                     <p className="text-gray-500">Valid Until</p>
-                    <p className="mt-1">
-                      {formatDate(selected.validUntil)}
-                    </p>
+                    {formatDate(selected.validUntil)}
                   </div>
                 </div>
 
-                <div className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
-                  {selected.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex justify-between gap-4 p-4 text-sm"
-                    >
-                      <div>
-                        <p className="font-semibold">
-                          {item.description}
-                        </p>
+                {selected.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`${panelClass} flex justify-between gap-4 p-4 text-sm`}
+                  >
+                    <div>
+                      <p className="font-semibold">
+                        {item.description}
+                      </p>
 
-                        <p className="mt-1 text-xs text-gray-500">
-                          {item.specifications || "No specifications"}
-                        </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {item.specifications}
+                      </p>
 
-                        <p className="mt-1 text-xs">
-                          {item.quantity} × {money(item.unitPrice)}
-                        </p>
-                      </div>
-
-                      <p className="whitespace-nowrap font-semibold">
-                        {money(lineTotal(item))}
+                      <p className="mt-1 text-xs">
+                        {item.quantity} × {money(item.unitPrice)}
                       </p>
                     </div>
-                  ))}
-                </div>
+
+                    <p className="font-semibold">
+                      {money(orderTotal([item]))}
+                    </p>
+                  </div>
+                ))}
 
                 <div className="flex justify-between rounded-lg bg-gray-50 p-4 font-bold dark:bg-gray-800">
                   <span>Quotation Total</span>
+
                   <span>
-                    {money(quotationTotal(selected.items))}
+                    {money(orderTotal(selected.items))}
                   </span>
                 </div>
 
                 {selected.notes && (
-                  <div>
-                    <p className="text-sm font-medium">Notes</p>
-
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-gray-500">
-                      {selected.notes}
-                    </p>
-                  </div>
+                  <p className="whitespace-pre-wrap text-sm text-gray-500">
+                    Notes: {selected.notes}
+                  </p>
                 )}
 
                 {selected.orderRef && (
                   <div className="rounded-lg bg-green-50 p-4 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">
-                    Demo order {selected.orderRef} recorded.
+                    Converted into order {selected.orderRef}.
+                    Open the Orders page to manage it.
                   </div>
                 )}
 
-                {/* Status Actions */}
                 <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4 dark:border-gray-700">
 
                   {selected.status === "Draft" && (
                     <>
                       <button
-                        onClick={() => openEditModal(selected)}
+                        onClick={() =>
+                          openEditModal(selected)
+                        }
                         className={secondaryButton}
                       >
                         Edit Draft
@@ -875,10 +952,12 @@ export default function QuotationPage() {
                   {selected.status === "Accepted" &&
                     !selected.orderRef && (
                       <button
-                        onClick={() => convertToOrder(selected)}
+                        onClick={() =>
+                          convertToOrder(selected)
+                        }
                         className={primaryButton}
                       >
-                        Convert to Demo Order
+                        Convert to Order
                       </button>
                     )}
 
@@ -891,23 +970,25 @@ export default function QuotationPage() {
                 </div>
 
                 <p className="text-xs text-gray-500">
-                  Status changes are recorded manually. No email
-                  or customer notification is sent.
+                  Quotation status changes are recorded
+                  manually. No automatic email is sent.
                 </p>
               </div>
             ) : (
+
               /* Create and Edit Form */
+
               <form
                 onSubmit={saveQuotation}
                 className="space-y-5"
               >
-                <div>
-                  <label className={labelClass} htmlFor="quote-customer">
+
+                <label>
+                  <span className={labelClass}>
                     Customer *
-                  </label>
+                  </span>
 
                   <select
-                    id="quote-customer"
                     required
                     value={form.customer}
                     onChange={(event) =>
@@ -918,7 +999,9 @@ export default function QuotationPage() {
                     }
                     className={inputClass}
                   >
-                    <option value="">Select a customer</option>
+                    <option value="">
+                      Select a customer
+                    </option>
 
                     {customers.map((customer) => (
                       <option
@@ -929,10 +1012,10 @@ export default function QuotationPage() {
                       </option>
                     ))}
                   </select>
-                </div>
+                </label>
 
-                {/* Dates */}
                 <div className="grid gap-4 sm:grid-cols-2">
+
                   <label>
                     <span className={labelClass}>
                       Issue Date *
@@ -973,127 +1056,128 @@ export default function QuotationPage() {
                   </label>
                 </div>
 
-                {/* Printing Items */}
-                <div className="space-y-3">
-                  <h3 className="font-semibold">
-                    Printing Items
-                  </h3>
+                <h3 className="font-semibold">
+                  Printing Items
+                </h3>
 
-                  {form.items.map((item, index) => (
-                    <div
-                      key={item.id}
-                      className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700"
-                    >
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-semibold">
-                          Item {index + 1}
-                        </p>
+                {form.items.map((item, index) => (
+                  <div
+                    key={item.id}
+                    className={`${panelClass} space-y-3 p-4`}
+                  >
 
-                        <button
-                          type="button"
-                          disabled={form.items.length === 1}
-                          onClick={() => removeItem(item.id)}
-                          className="text-xs font-medium text-red-600 disabled:opacity-40 dark:text-red-400"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold">
+                        Item {index + 1}
+                      </p>
+
+                      <button
+                        type="button"
+                        disabled={form.items.length === 1}
+                        onClick={() => removeItem(item.id)}
+                        className="text-xs font-medium text-red-600 disabled:opacity-40"
+                      >
+                        Remove
+                      </button>
+                    </div>
+
+                    <label>
+                      <span className={labelClass}>
+                        Item Description *
+                      </span>
+
+                      <input
+                        required
+                        value={item.description}
+                        onChange={(event) =>
+                          updateItem(item.id, {
+                            description: event.target.value,
+                          })
+                        }
+                        className={inputClass}
+                        placeholder="Visiting cards, posters, bill books..."
+                      />
+                    </label>
+
+                    <label>
+                      <span className={labelClass}>
+                        Printing Specifications
+                      </span>
+
+                      <input
+                        value={item.specifications}
+                        onChange={(event) =>
+                          updateItem(item.id, {
+                            specifications: event.target.value,
+                          })
+                        }
+                        className={inputClass}
+                        placeholder="Paper type, GSM, size, colours..."
+                      />
+                    </label>
+
+                    <div className="grid grid-cols-2 gap-3">
 
                       <label>
                         <span className={labelClass}>
-                          Item Description *
+                          Quantity *
                         </span>
 
                         <input
                           required
-                          value={item.description}
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={item.quantity}
                           onChange={(event) =>
                             updateItem(item.id, {
-                              description: event.target.value,
+                              quantity: Number(
+                                event.target.value
+                              ),
                             })
                           }
                           className={inputClass}
-                          placeholder="Visiting cards, posters, bill books..."
                         />
                       </label>
 
                       <label>
                         <span className={labelClass}>
-                          Printing Specifications
+                          Unit Price (LKR)
                         </span>
 
                         <input
-                          value={item.specifications}
+                          required
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.unitPrice}
                           onChange={(event) =>
                             updateItem(item.id, {
-                              specifications: event.target.value,
+                              unitPrice: Number(
+                                event.target.value
+                              ),
                             })
                           }
                           className={inputClass}
-                          placeholder="Paper type, GSM, size, colours, finishing"
                         />
                       </label>
 
-                      <div className="grid grid-cols-2 gap-3">
-                        <label>
-                          <span className={labelClass}>
-                            Quantity *
-                          </span>
-
-                          <input
-                            required
-                            type="number"
-                            min="1"
-                            max="10000000"
-                            step="1"
-                            value={item.quantity}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                quantity: Number(event.target.value),
-                              })
-                            }
-                            className={inputClass}
-                          />
-                        </label>
-
-                        <label>
-                          <span className={labelClass}>
-                            Unit Price (LKR) *
-                          </span>
-
-                          <input
-                            required
-                            type="number"
-                            min="0"
-                            max="100000000"
-                            step="0.01"
-                            value={item.unitPrice}
-                            onChange={(event) =>
-                              updateItem(item.id, {
-                                unitPrice: Number(event.target.value),
-                              })
-                            }
-                            className={inputClass}
-                          />
-                        </label>
-                      </div>
-
-                      <p className="text-right text-sm font-semibold">
-                        Line Total: {money(lineTotal(item))}
-                      </p>
                     </div>
-                  ))}
 
-                  <button
-                    type="button"
-                    onClick={addItem}
-                    className={secondaryButton}
-                  >
-                    + Add Item
-                  </button>
-                </div>
+                    <p className="text-right text-sm font-semibold">
+                      Line Total: {money(orderTotal([item]))}
+                    </p>
+                  </div>
+                ))}
 
-                {/* Notes */}
+                <button
+                  type="button"
+                  onClick={addItem}
+                  className={secondaryButton}
+                >
+                  + Add Item
+                </button>
+
                 <label>
                   <span className={labelClass}>
                     Notes / Terms
@@ -1109,23 +1193,25 @@ export default function QuotationPage() {
                       })
                     }
                     className={inputClass}
-                    placeholder="Payment terms, delivery details, design approval..."
+                    placeholder="Payment terms, delivery and design approval..."
                   />
                 </label>
 
-                {/* Quotation Total */}
                 <div className="space-y-3 rounded-lg bg-gray-50 p-4 dark:bg-gray-800">
+
                   <div className="flex justify-between text-sm">
                     <span>Subtotal</span>
+
                     <span>
-                      {money(quotationTotal(form.items))}
+                      {money(orderTotal(form.items))}
                     </span>
                   </div>
 
                   <div className="flex justify-between border-t border-gray-200 pt-3 font-bold dark:border-gray-700">
                     <span>Total Amount</span>
+
                     <span className="text-blue-600 dark:text-blue-400">
-                      {money(quotationTotal(form.items))}
+                      {money(orderTotal(form.items))}
                     </span>
                   </div>
 
@@ -1134,8 +1220,7 @@ export default function QuotationPage() {
                   </p>
                 </div>
 
-                {/* Form Buttons */}
-                <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                <div className="flex justify-end gap-3">
                   <button
                     type="button"
                     onClick={closeModal}
@@ -1153,9 +1238,11 @@ export default function QuotationPage() {
                       : "Save Changes"}
                   </button>
                 </div>
+
               </form>
             )}
-          </div>
+
+          </section>
         </div>
       )}
     </main>

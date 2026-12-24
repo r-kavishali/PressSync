@@ -21,6 +21,7 @@ import ProductionPage from "./pages/ProductionPage";
 import CustomerPage from "./pages/CustomerPage";
 import QuotationPage from "./pages/QuotationPage";
 import OrderPage from "./pages/OrderPage";
+import InventoryPage from "./pages/InventoryPage";
 
 type Theme = "light" | "dark";
 
@@ -233,7 +234,7 @@ function App() {
 
           <Route
             path="/inventory"
-            element={<ModulePage title="Inventory" />}
+            element={<InventoryPage />}
           />
 
           <Route

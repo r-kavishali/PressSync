@@ -16,6 +16,26 @@ export type OrderItem = {
   unitPrice: number;
 };
 
+export type PaymentMethod =
+  | "Cash"
+  | "Cheque"
+  | "Bank Transfer";
+
+export type Payment = {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  date: string;
+  reference: string;
+};
+
+export type Invoice = {
+  id: string;
+  issued: string;
+  openingPaid: number;
+  payments: Payment[];
+};
+
 export type Order = {
   id: string;
   quotationId?: string;
@@ -26,6 +46,7 @@ export type Order = {
   paid: number;
   status: OrderStatus;
   notes: string;
+  invoice?: Invoice;
 };
 
 export type OrderInput = Pick<
@@ -167,7 +188,7 @@ export function validateOrder(input: OrderInput) {
   }
 }
 
-// Create order
+// Create a new order.
 
 export function createOrder(
   input: OrderInput,
@@ -207,13 +228,12 @@ export function createOrder(
   return order;
 }
 
-// Update order
+// Update one order and save its related information together.
 
-export function updateOrder(
+export function replaceOrder(
   id: string,
-  input: OrderInput,
-  status: OrderStatus
-) {
+  updater: (order: Order) => Order
+): Order {
   const orders = readOrders();
 
   const existing = orders.find(
@@ -224,21 +244,10 @@ export function updateOrder(
     throw new Error("Order no longer exists.");
   }
 
-  if (!allowedStatuses(existing.status).includes(status)) {
-    throw new Error("Invalid order status transition.");
-  }
+  const updated = updater(existing);
 
-  const updated = {
-    ...existing,
-    ...input,
-    status,
-  };
-
-  // Preserve details from accepted quotations.
-
-  if (existing.quotationId) {
-    updated.items = existing.items;
-    updated.customer = existing.customer;
+  if (updated.id !== existing.id) {
+    throw new Error("Order ID cannot be changed.");
   }
 
   validateOrder(updated);
@@ -248,9 +257,62 @@ export function updateOrder(
       order.id === id ? updated : order
     )
   );
+
+  return updated;
 }
 
-// Allowed order status transitions
+// Update order details.
+
+export function updateOrder(
+  id: string,
+  input: OrderInput,
+  status: OrderStatus
+) {
+  return replaceOrder(id, (existing) => {
+    if (!allowedStatuses(existing.status).includes(status)) {
+      throw new Error("Invalid order status transition.");
+    }
+
+    if (
+      existing.invoice &&
+      status === "Cancelled"
+    ) {
+      throw new Error(
+        "An invoiced order cannot be cancelled directly."
+      );
+    }
+
+    if (
+      existing.invoice &&
+      cents(input.paid) !== cents(existing.paid)
+    ) {
+      throw new Error(
+        "Record payments through Invoices & Payments."
+      );
+    }
+
+    const updated: Order = {
+      ...existing,
+      ...input,
+      status,
+    };
+
+    // Preserve accepted quotation and invoiced details.
+
+    if (existing.quotationId || existing.invoice) {
+      updated.items = existing.items;
+      updated.customer = existing.customer;
+    }
+
+    if (existing.invoice) {
+      updated.paid = existing.paid;
+    }
+
+    return updated;
+  });
+}
+
+// Allowed order status transitions.
 
 export function allowedStatuses(
   status: OrderStatus

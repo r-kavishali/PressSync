@@ -228,8 +228,10 @@ export default function OrderPage() {
   }
 
   const locked =
-    modal === "edit" &&
-    Boolean(selected?.quotationId);
+  modal === "edit" &&
+  Boolean(
+    selected?.quotationId || selected?.invoice
+  );
 
   return (
     <main className="min-w-0 space-y-6 p-4 sm:p-6">
@@ -311,6 +313,12 @@ export default function OrderPage() {
                 setSearch(event.target.value)
               }
             />
+            {selected?.invoice && (
+             <p className="mt-1 text-xs text-gray-500">
+             Payments for this order are managed through
+             Invoices & Payments.
+             </p>
+            )}
 
             <select
               aria-label="Filter orders"
@@ -660,13 +668,14 @@ export default function OrderPage() {
                           )
                         }
                       >
-                        {allowedStatuses(selected.status).map(
-                          (item) => (
-                            <option key={item}>
-                              {item}
-                            </option>
-                          )
-                        )}
+                        {allowedStatuses(selected.status)
+                        .filter(
+                        (item) =>
+                         !selected.invoice || item !== "Cancelled"
+                        )
+                        .map((item) => (
+                         <option key={item}>{item}</option>
+                     ))}
                       </select>
                     </label>
                   )}

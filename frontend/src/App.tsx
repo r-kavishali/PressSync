@@ -22,6 +22,7 @@ import CustomerPage from "./pages/CustomerPage";
 import QuotationPage from "./pages/QuotationPage";
 import OrderPage from "./pages/OrderPage";
 import InventoryPage from "./pages/InventoryPage";
+import InvoicePage from "./pages/InvoicePage";
 
 type Theme = "light" | "dark";
 
@@ -238,10 +239,8 @@ function App() {
           />
 
           <Route
-            path="/invoices-payments"
-            element={
-              <ModulePage title="Invoices & Payments" />
-            }
+             path="/invoices-payments"
+             element={<InvoicePage />}
           />
 
           <Route

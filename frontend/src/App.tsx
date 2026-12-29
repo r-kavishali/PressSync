@@ -16,6 +16,7 @@ import ProductionChart from "./components/dashboard/ProductionChart";
 import RecentJobs from "./components/dashboard/RecentJobs";
 import Notifications from "./components/dashboard/Notifications";
 import QuickActions from "./components/dashboard/QuickActions";
+import UsersRolesPage from "./pages/UsersRolesPage";
 
 import ProductionPage from "./pages/ProductionPage";
 import CustomerPage from "./pages/CustomerPage";
@@ -245,11 +246,9 @@ function App() {
 
           <Route
             path="/users-roles"
-            element={
-              <ModulePage title="Users & Roles" />
-            }
+            element={<UsersRolesPage />}
           />
-
+          
           <Route
             path="/settings"
             element={<ModulePage title="Settings" />}
